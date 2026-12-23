@@ -1,0 +1,124 @@
+package com.a3cell.kasir
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class Holder(private val store: Store) {
+    var data: AppData = store.load()
+    var tick by mutableStateOf(0)
+    fun save() { store.save(data); tick++ }
+}
+class Nav {
+    var tab by mutableStateOf(0)
+    var catatMode by mutableStateOf(0)
+    var filter by mutableStateOf(0)
+    var saleCode by mutableStateOf<String?>(null)
+    var serviceCode by mutableStateOf<String?>(null)
+    var settingPage by mutableStateOf<String?>(null)
+    var prefilled = false
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        LocalContextHolder.ctx = applicationContext
+        val holder = Holder(Store(applicationContext))
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = C.Primary, secondary = C.Secondary, background = C.Canvas,
+                surface = C.Card, onBackground = C.Text, onSurface = C.Text)) {
+                A3App(holder)
+            }
+        }
+    }
+}
+
+@Composable
+fun A3App(h: Holder) {
+    val nav = remember { Nav() }
+    val d = h.data; val lang = d.settings.lang; val s = d.settings
+    val inDetail = nav.saleCode != null || nav.serviceCode != null
+    AutoUpdateCheck(lang)
+    BackHandler(enabled = inDetail || nav.settingPage != null) {
+        when {
+            inDetail -> { nav.saleCode = null; nav.serviceCode = null }
+            nav.settingPage != null -> nav.settingPage = null
+        }
+    }
+    Column(Modifier.fillMaxSize().background(C.Canvas).statusBarsPadding()) {
+        // Header (design: sticky, white, bottom border)
+        Row(Modifier.fillMaxWidth().background(C.Card).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(C.Primary, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                Text("A3", fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("A3 Cell", fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = C.Text)
+                Text("${tr(lang, "adminCashier")} · ${s.shift}", fontFamily = Hanken, fontSize = 11.sp, color = C.Muted)
+            }
+            Row(Modifier.background(C.SurfaceLow, RoundedCornerShape(999.dp))
+                .border(1.dp, C.Border, RoundedCornerShape(999.dp))
+                .clickable { s.lang = if (s.lang == "id") "en" else "id"; h.save() }
+                .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Translate, null, tint = C.Primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(if (lang == "en") "EN" else "ID", fontFamily = Hanken, fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp, color = C.Text)
+            }
+        }
+        HorizontalDivider(color = C.Border)
+        Box(Modifier.weight(1f)) {
+            when {
+                inDetail -> DetailScreen(h, nav, h.tick)
+                nav.tab == 0 -> DashboardScreen(h, nav, h.tick)
+                nav.tab == 1 -> CatatScreen(h, nav, h.tick)
+                nav.tab == 2 -> CatatanScreen(h, nav, h.tick)
+                else -> SettingsScreen(h, nav, h.tick)
+            }
+        }
+        // Bottom nav (design: 4 tab, white, top border)
+        HorizontalDivider(color = C.Border)
+        Row(Modifier.fillMaxWidth().background(C.Card).navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 8.dp)) {
+            val tabs = listOf(
+                Triple(Icons.Filled.Dashboard, tr(lang, "dashboard"), 0),
+                Triple(Icons.Filled.AddCircle, tr(lang, "record"), 1),
+                Triple(Icons.Filled.ReceiptLong, tr(lang, "records"), 2),
+                Triple(Icons.Filled.Settings, tr(lang, "settings"), 3)
+            )
+            tabs.forEach { (icon, label, idx) ->
+                val active = nav.tab == idx && !inDetail
+                Column(Modifier.weight(1f)
+                    .background(if (active) C.OnPrimaryContainer.copy(alpha = .55f) else Color.Transparent,
+                        RoundedCornerShape(999.dp))
+                    .clickable {
+                        nav.tab = idx; nav.saleCode = null; nav.serviceCode = null
+                        if (idx != 3) nav.settingPage = null
+                    }.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(icon, label, tint = if (active) C.Primary else C.Muted, modifier = Modifier.size(23.dp))
+                    Text(label, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+                        color = if (active) C.Primary else C.Muted)
+                }
+            }
+        }
+    }
+}

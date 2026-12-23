@@ -1,0 +1,25 @@
+# Build outputs
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+
+# Local config
+local.properties
+
+# Binary files fetched/materialized at build time (repo is text-only):
+# fonts via scripts/fetch-fonts.sh, keystore decoded from app/a3cell.keystore.b64
+app/src/main/res/font/*.ttf
+app/a3cell.keystore
+gradle/wrapper/gradle-wrapper.jar
+
+# Never commit a private keystore (the public untrusted one lives in .b64 text)
+*.jks
+*.keystore
+!app/a3cell.keystore.b64
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store

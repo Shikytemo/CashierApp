@@ -1,0 +1,81 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+// Versioning: CI sets VERSION_CODE / VERSION_NAME (see .github/workflows/release.yml).
+def appVersionCode = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+def appVersionName = System.getenv('VERSION_NAME') ?: '1.0'
+
+// Signing (Kaii's decision 2026-12-23: public repo, uniform keystore in repo
+// like Kaimux, so OTA works immediately):
+//  A) Private keystore via env: KEYSTORE_PATH + KEYSTORE_PASSWORD + KEY_ALIAS + KEY_PASSWORD
+//     (optional override; never commit a private keystore).
+//  B) Uniform PUBLIC untrusted keystore committed as text at app/a3cell.keystore.b64,
+//     alias "a3cell", passwords "a3cell" (public by design, same convention as Kaimux
+//     testkey_untrusted / android debug: uniform signature for OTA, NOT a secret,
+//     anyone can sign with it). Materialized to app/a3cell.keystore (gitignored)
+//     automatically below if missing, so local/VM/CI all sign with the same key.
+//  C) Neither present: default debug signing (OTA over previous build may fail).
+def envKeystore = System.getenv('KEYSTORE_PATH')
+def repoKeystore = file('a3cell.keystore')
+def repoKeystoreB64 = file('a3cell.keystore.b64')
+if (!repoKeystore.exists() && repoKeystoreB64.exists()) {
+    repoKeystore.bytes = java.util.Base64.getMimeDecoder().decode(repoKeystoreB64.text)
+}
+def useOtaSigning = (envKeystore && file(envKeystore).exists()) || repoKeystore.exists()
+
+android {
+    namespace 'com.a3cell.kasir'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.a3cell.kasir'
+        minSdk 24
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersionName
+        buildConfigField "String", "OTA_REPO", '"Shikytemo/CashierApp"'
+    }
+    signingConfigs {
+        if (useOtaSigning) {
+            ota {
+                if (envKeystore && file(envKeystore).exists()) {
+                    storeFile file(envKeystore)
+                    storePassword System.getenv('KEYSTORE_PASSWORD')
+                    keyAlias System.getenv('KEY_ALIAS')
+                    keyPassword System.getenv('KEY_PASSWORD')
+                } else {
+                    storeFile repoKeystore
+                    storePassword 'a3cell'
+                    keyAlias 'a3cell'
+                    keyPassword 'a3cell'
+                }
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (useOtaSigning) signingConfig signingConfigs.ota
+        }
+        release {
+            minifyEnabled false
+            // Release must stay installable for OTA: ota key if configured,
+            // otherwise the debug key (documented, see README signing routes).
+            signingConfig useOtaSigning ? signingConfigs.ota : signingConfigs.debug
+        }
+    }
+    buildFeatures { compose true; buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    packaging { resources { excludes += '/META-INF/{AL2.0,LGPL2.1}' } }
+}
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.06.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.core:core-ktx:1.13.1'
+}
