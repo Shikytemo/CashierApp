@@ -15,11 +15,12 @@ data class Sale(
     var code: String, var ts: Long, var customer: String, var items: MutableList<SaleItem>,
     var method: String, var total: Long, var received: Long, var change: Long, var seed: Boolean = false
 )
-data class ServicePay(var amount: Long, var ts: Long, var method: String)
+data class ServicePay(var amount: Long, var ts: Long, var method: String, var id: String = "")
 data class Service(
     var code: String, var ts: Long, var customer: String, var wa: String, var phone: String,
     var imei4: String, var complaint: String, var estimate: Long, var status: String,
-    var payments: MutableList<ServicePay> = mutableListOf(), var seed: Boolean = false
+    var payments: MutableList<ServicePay> = mutableListOf(), var seed: Boolean = false,
+    var syncId: String = "", var actor: String = ""
 ) {
     val paid: Long get() = payments.sumOf { it.amount }
     val remaining: Long get() = (estimate - paid).coerceAtLeast(0)
@@ -76,6 +77,11 @@ fun isToday(ts: Long): Boolean {
 fun codePrefix(kind: String, n: Int): String {
     val c = Calendar.getInstance()
     return "%s-%02d%02d-%02d".format(kind, c.get(Calendar.YEAR) % 100, c.get(Calendar.MONTH) + 1, n)
+}
+// Device-coded number for group mode (P2P): SRV-2612-RD-06
+fun codePrefixDev(kind: String, devCode: String, n: Int): String {
+    val c = Calendar.getInstance()
+    return "%s-%02d%02d-%s-%02d".format(kind, c.get(Calendar.YEAR) % 100, c.get(Calendar.MONTH) + 1, devCode, n)
 }
 fun normalizeWa(raw: String): String {
     var d = digitsOnly(raw)
@@ -173,9 +179,9 @@ class Store(private val ctx: Context) {
             put("services", JSONArray().apply { d.services.forEach { x -> put(JSONObject().apply {
                 put("code", x.code); put("ts", x.ts); put("customer", x.customer); put("wa", x.wa)
                 put("phone", x.phone); put("imei4", x.imei4); put("complaint", x.complaint)
-                put("estimate", x.estimate); put("status", x.status); put("seed", x.seed)
+                put("estimate", x.estimate); put("status", x.status); put("seed", x.seed); put("syncId", x.syncId); put("actor", x.actor)
                 put("payments", JSONArray().apply { x.payments.forEach { p -> put(JSONObject().apply {
-                    put("amount", p.amount); put("ts", p.ts); put("method", p.method)
+                    put("amount", p.amount); put("ts", p.ts); put("method", p.method); put("id", p.id)
                 }) } })
             }) } })
         }
@@ -212,7 +218,7 @@ class Store(private val ctx: Context) {
         o.optJSONArray("services")?.let { arr -> for (i in 0 until arr.length()) { val x = arr.getJSONObject(i)
             val pays = mutableListOf<ServicePay>()
             x.optJSONArray("payments")?.let { pa -> for (j in 0 until pa.length()) { val p = pa.getJSONObject(j)
-                pays.add(ServicePay(p.optLong("amount"), p.optLong("ts"), p.optString("method", "Tunai"))) } }
+                pays.add(ServicePay(p.optLong("amount"), p.optLong("ts"), p.optString("method", "Tunai"), p.optString("id"))) } }
             d.services.add(Service(x.optString("code"), x.optLong("ts"), x.optString("customer"),
                 x.optString("wa"), x.optString("phone"), x.optString("imei4"), x.optString("complaint"),
                 x.optLong("estimate"), x.optString("status", "Menunggu"), pays, x.optBoolean("seed"))) } }
@@ -296,7 +302,44 @@ private val ID = mapOf(
     "statTitle" to "Statistik 7 Hari", "statThisWeek" to "mgg ini",
     "statFirstWeek" to "Minggu pertama", "statToday" to "Hari ini",
     "noCatalog" to "Katalog kosong. Tambah barang di Pengaturan, atau pakai item manual di bawah.",
-    "tapSounds" to "Suara Ketuk", "tapSoundsSub" to "Bunyi klik lembut saat mengetuk tombol"
+    "tapSounds" to "Suara Ketuk", "tapSoundsSub" to "Bunyi klik lembut saat mengetuk tombol",
+    "devices" to "Perangkat Terhubung", "devicesSub" to "Sinkron P2P antar HP toko",
+    "myDevice" to "Perangkat saya", "addDevice" to "Tambah Perangkat",
+    "joinGroup" to "Gabung Grup Toko", "createGroup" to "Buat Grup Toko",
+    "useAlone" to "Pakai Sendiri di HP Ini", "alwaysConnected" to "Selalu Terhubung",
+    "alwaysConnectedSub" to "Bunyi ting saat ada data masuk dari anggota lain",
+    "online" to "Online", "offline" to "Offline", "lastSync" to "Terakhir sinkron",
+    "waitingSend" to "menunggu terkirim", "syncNow" to "Sinkron Sekarang",
+    "cannotDirect" to "Tidak bisa terhubung langsung (jaringan operator). Data akan terkirim saat satu WiFi atau koneksi membaik.",
+    "serviceIn" to "Servis masuk", "revokeDevice" to "Cabut Perangkat",
+    "revokedMsg" to "Perangkat ini dicabut dari grup",
+    "scanOwnerQr" to "Pindai QR dari HP owner", "approveDevice" to "Setujui perangkat ini?",
+    "deviceName" to "Nama perangkat / orang", "role" to "Peran", "deviceCode" to "Kode perangkat (2 huruf)",
+    "owner" to "Owner", "cashierRole" to "Kasir", "technician" to "Teknisi", "adminRole" to "Admin",
+    "notInGroup" to "Belum terhubung ke grup toko. Buat grup sebagai owner, atau gabung lewat QR dari HP owner.",
+    "inGroupAs" to "Terhubung sebagai", "members" to "Anggota",
+    "scanQr" to "Pindai QR", "pickGallery" to "Pilih dari Galeri",
+    "noQrFound" to "Tidak ada QR undangan di gambar itu. Coba gambar lain yang lebih jelas.", "pasteInvite" to "Tempel kode undangan", "join" to "Gabung",
+    "copyInvite" to "Salin Kode Undangan", "inviteExpires" to "Berlaku 10 menit, sekali pakai",
+    "waitingApproval" to "Menunggu persetujuan owner di HP-nya...",
+    "joinRequestFrom" to "Permintaan gabung", "approve" to "Setujui", "reject" to "Tolak",
+    "leaveGroup" to "Keluar dari Grup", "customTurn" to "TURN Kustom (opsional)",
+    "customTurnSub" to "Untuk coturn sendiri nanti. Kosongkan bila tidak punya. Tanpa TURN, sinkron bisa gagal di sebagian jaringan operator.",
+    "publicTurn" to "TURN publik demo", "publicTurnSub" to "Relay publik gratis best-effort, tidak dijamin selalu hidup. Relay hanya melihat trafik terenkripsi.",
+    "turnUrl" to "URL TURN (turn:host:3478)", "turnUser" to "Username TURN", "turnPass" to "Password TURN",
+    "turnActive" to "TURN publik demo aktif (best-effort)", "turnOff" to "Tanpa TURN (langsung/STUN saja)",
+    "syncStatus" to "Status sinkron", "neverSynced" to "Belum pernah sinkron",
+    "fingerprint" to "Sidik jari perangkat", "confirmCode" to "Kode konfirmasi",
+    "compareFingerprint" to "Bandingkan 4 digit ini dengan yang tampil di HP perangkat baru",
+    "revokeConfirm" to "Cabut perangkat ini dari grup? Kunci grup akan diganti.",
+    "leaveConfirm" to "Keluar dari grup toko? Data lokal tetap ada, sinkron berhenti.",
+    "groupCreated" to "Grup toko dibuat", "joinedGroup" to "Berhasil gabung grup toko",
+    "invalidInvite" to "Kode undangan tidak valid / kedaluwarsa",
+    "notifPermission" to "Izinkan notifikasi agar bunyi ting bisa muncul",
+    "p2pNote" to "Data jalan langsung HP ke HP (P2P terenkripsi). Dua HP harus online bersamaan untuk sinkron; sisanya menyusul otomatis.",
+    "enteredBy" to "diinput", "statusChanged" to "Status servis berubah",
+    "you" to "kamu", "connecting" to "Menghubungkan...",
+    "relayConnected" to "Relay terhubung", "relayOff" to "Relay belum terhubung",
 )
 private val EN = mapOf(
     "adminCashier" to "Cashier Admin", "dashboard" to "Dashboard", "record" to "Record",
@@ -373,7 +416,44 @@ private val EN = mapOf(
     "statTitle" to "7-Day Statistics", "statThisWeek" to "this wk",
     "statFirstWeek" to "First week", "statToday" to "Today",
     "noCatalog" to "Catalog is empty. Add items in Settings, or use a manual item below.",
-    "tapSounds" to "Tap Sounds", "tapSoundsSub" to "Soft click sound when tapping buttons"
+    "tapSounds" to "Tap Sounds", "tapSoundsSub" to "Soft click sound when tapping buttons",
+    "devices" to "Connected Devices", "devicesSub" to "P2P sync between shop phones",
+    "myDevice" to "My device", "addDevice" to "Add Device",
+    "joinGroup" to "Join Shop Group", "createGroup" to "Create Shop Group",
+    "useAlone" to "Use Only on This Phone", "alwaysConnected" to "Always Connected",
+    "alwaysConnectedSub" to "Ting sound when data arrives from other members",
+    "online" to "Online", "offline" to "Offline", "lastSync" to "Last synced",
+    "waitingSend" to "waiting to send", "syncNow" to "Sync Now",
+    "cannotDirect" to "Cannot connect directly (carrier network). Data will send on the same Wi-Fi or when the connection improves.",
+    "serviceIn" to "Service received", "revokeDevice" to "Revoke Device",
+    "revokedMsg" to "This device was removed from the group",
+    "scanOwnerQr" to "Scan the QR from the owner's phone", "approveDevice" to "Approve this device?",
+    "deviceName" to "Device / person name", "role" to "Role", "deviceCode" to "Device code (2 letters)",
+    "owner" to "Owner", "cashierRole" to "Cashier", "technician" to "Technician", "adminRole" to "Admin",
+    "notInGroup" to "Not connected to a shop group yet. Create a group as owner, or join via QR from the owner's phone.",
+    "inGroupAs" to "Connected as", "members" to "Members",
+    "scanQr" to "Scan QR", "pickGallery" to "Pick from Gallery",
+    "noQrFound" to "No invite QR found in that image. Try a clearer image.", "pasteInvite" to "Paste invite code", "join" to "Join",
+    "copyInvite" to "Copy Invite Code", "inviteExpires" to "Valid 10 minutes, single use",
+    "waitingApproval" to "Waiting for the owner to approve on their phone...",
+    "joinRequestFrom" to "Join request", "approve" to "Approve", "reject" to "Reject",
+    "leaveGroup" to "Leave Group", "customTurn" to "Custom TURN (optional)",
+    "customTurnSub" to "For your own coturn later. Leave empty if you have none. Without TURN, sync may fail on some carrier networks.",
+    "publicTurn" to "Public demo TURN", "publicTurnSub" to "Free best-effort public relay, not guaranteed to stay up. The relay only sees encrypted traffic.",
+    "turnUrl" to "TURN URL (turn:host:3478)", "turnUser" to "TURN username", "turnPass" to "TURN password",
+    "turnActive" to "Public demo TURN on (best-effort)", "turnOff" to "No TURN (direct/STUN only)",
+    "syncStatus" to "Sync status", "neverSynced" to "Never synced yet",
+    "fingerprint" to "Device fingerprint", "confirmCode" to "Confirmation code",
+    "compareFingerprint" to "Compare these 4 digits with the ones shown on the new device",
+    "revokeConfirm" to "Revoke this device from the group? The group key will rotate.",
+    "leaveConfirm" to "Leave the shop group? Local data stays, sync stops.",
+    "groupCreated" to "Shop group created", "joinedGroup" to "Joined the shop group",
+    "invalidInvite" to "Invalid / expired invite code",
+    "notifPermission" to "Allow notifications so the ting sound can appear",
+    "p2pNote" to "Data goes phone-to-phone directly (encrypted P2P). Both phones must be online together to sync; the rest catches up automatically.",
+    "enteredBy" to "entered by", "statusChanged" to "Service status changed",
+    "you" to "you", "connecting" to "Connecting...",
+    "relayConnected" to "Relay connected", "relayOff" to "Relay not connected yet",
 )
 fun tr(lang: String, key: String): String = (if (lang == "en") EN else ID)[key] ?: ID[key] ?: key
 fun statusLabel(lang: String, status: String): String = when (status) {

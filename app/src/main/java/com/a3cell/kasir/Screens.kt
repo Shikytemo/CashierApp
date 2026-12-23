@@ -387,10 +387,11 @@ fun ServiceForm(h: Holder, nav: Nav, tick: Int) {
             else -> ""
         }
         if (error.isEmpty()) {
-            val code = codePrefix("SRV", d.nextSrv); d.nextSrv++
+            val code = P2p.serviceCode(d); d.nextSrv++
             val svc = Service(code, System.currentTimeMillis(), name.trim(), wa.trim(), phone.trim(),
                 imei, complaint.trim(), estimate, "Menunggu",
                 if (dp > 0) mutableListOf(ServicePay(dp, System.currentTimeMillis(), "Tunai")) else mutableListOf())
+            P2p.onLocalServiceCreated(svc)
             d.services.add(svc); h.save()
             name = ""; wa = ""; phone = ""; imei = ""; complaint = ""; estimateText = ""; dpText = ""
             nav.serviceCode = code
