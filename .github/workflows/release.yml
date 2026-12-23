@@ -1,0 +1,101 @@
+name: Release A3 Cell
+
+# Every push to main builds a signed APK and publishes a GitHub Release.
+# The in-app OTA updater reads releases/latest of this repo, expects the tag
+# scheme build-<versionCode> and an .apk asset, and only offers the update
+# when versionCode is greater than the installed one.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # gradle-wrapper.jar is a binary and is not committed (text-only repo),
+      # so CI uses a pinned Gradle directly. 9.2.1 is the version verified
+      # to build this project (AGP 8.13.2, Kotlin 2.1.21).
+      - name: Set up Gradle 9.2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Fetch fonts (not committed, text-only repo)
+        run: bash scripts/fetch-fonts.sh
+
+      # Signing: uniform public untrusted keystore committed as base64 text
+      # (app/a3cell.keystore.b64, alias/password "a3cell"). build.gradle also
+      # materializes it automatically; decode here too so the step is explicit.
+      # Optional override: set KEYSTORE_BASE64 + KEYSTORE_PASSWORD + KEY_ALIAS +
+      # KEY_PASSWORD secrets to sign with a private keystore instead.
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/a3cell-private.keystore"
+            {
+              echo "KEYSTORE_PATH=$RUNNER_TEMP/a3cell-private.keystore"
+              echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "KEY_ALIAS=$KEY_ALIAS"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+              echo "SIGNING_NOTE=Ditandatangani keystore privat dari GitHub Secrets."
+            } >> "$GITHUB_ENV"
+          else
+            base64 -d app/a3cell.keystore.b64 > app/a3cell.keystore
+            echo "SIGNING_NOTE=Ditandatangani keystore publik uniform dari repo (app/a3cell.keystore.b64, pola Kaimux) supaya OTA bisa install di atas versi sebelumnya." >> "$GITHUB_ENV"
+          fi
+
+      - name: Compute version
+        run: |
+          echo "VERSION_CODE=$(( ${{ github.run_number }} + 1 ))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="a3-cell-${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          TAG="build-${VERSION_CODE}"
+          cat > release-notes.md <<EOF
+          A3 Cell ${VERSION_NAME} (versionCode ${VERSION_CODE})
+
+          Update otomatis dari aplikasi: Pengaturan > Pembaruan > Cek Update,
+          atau tunggu cek otomatis saat aplikasi dibuka.
+          Commit: ${{ github.sha }}
+          ${SIGNING_NOTE}
+          EOF
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --title "A3 Cell ${VERSION_NAME}" --notes-file release-notes.md
+          else
+            gh release create "$TAG" "$APK" --title "A3 Cell ${VERSION_NAME}" --notes-file release-notes.md
+          fi
