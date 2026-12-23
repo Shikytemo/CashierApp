@@ -35,7 +35,7 @@ import java.util.UUID
 fun BackHeader(title: String, sub: String, lang: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(38.dp).background(C.Card, RoundedCornerShape(999.dp))
-            .border(1.dp, C.Border, RoundedCornerShape(999.dp)).clickable { onBack() },
+            .border(1.dp, C.Border, RoundedCornerShape(999.dp)).clickable { Sfx.tap(); onBack() },
             contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.ArrowBack, tr(lang, "back"), tint = C.Text, modifier = Modifier.size(19.dp))
         }
@@ -62,8 +62,10 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
             Column(Modifier.widthIn(max = 340.dp).fillMaxWidth()
                 .background(C.Paper, RoundedCornerShape(12.dp))
                 .border(1.dp, C.PaperBorder, RoundedCornerShape(12.dp)).padding(16.dp)) {
-                lines.forEach { line ->
-                    Text(line, fontFamily = Mono, fontSize = 12.sp, color = C.PaperText, maxLines = 1,
+                lines.forEachIndexed { idx, line ->
+                    Text(line, fontFamily = Mono, fontSize = 12.sp,
+                        fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Medium,
+                        color = if (idx == 0) Color(0xFF95002A) else C.PaperText, maxLines = 1,
                         overflow = TextOverflow.Clip)
                 }
             }
@@ -80,11 +82,11 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
             }
             when (service.status) {
                 "Menunggu" -> PillButton(tr(lang, "startWork"), C.Secondary, icon = Icons.Filled.Build,
-                    modifier = Modifier.fillMaxWidth()) { service.status = "Dikerjakan"; h.save() }
+                    modifier = Modifier.fillMaxWidth(), successSound = true) { service.status = "Dikerjakan"; h.save() }
                 "Dikerjakan" -> PillButton(tr(lang, "markDone"), C.Success, icon = Icons.Filled.CheckCircle,
-                    modifier = Modifier.fillMaxWidth()) { service.status = "Selesai"; h.save() }
+                    modifier = Modifier.fillMaxWidth(), successSound = true) { service.status = "Selesai"; h.save() }
                 "Selesai" -> PillButton(tr(lang, "handover"), C.Primary, icon = Icons.Filled.PointOfSale,
-                    modifier = Modifier.fillMaxWidth()) { showSettle = true }
+                    modifier = Modifier.fillMaxWidth(), successSound = true) { showSettle = true }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -92,9 +94,21 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
                 try { printReceipt(ctx, (sale?.code ?: service?.code ?: "A3 Cell"), lines) }
                 catch (e: Exception) { Toast.makeText(ctx, e.message ?: "Print error", Toast.LENGTH_LONG).show() }
             }
-            PillButton(tr(lang, "sendWa"), C.Success, icon = Icons.Filled.Share, modifier = Modifier.weight(1f)) {
-                try { openWa(ctx, service?.wa ?: "", lines.joinToString("\n")) }
-                catch (e: Exception) { Toast.makeText(ctx, "WhatsApp tidak tersedia", Toast.LENGTH_LONG).show() }
+            // Kirim WA (design v2): outlined secondary button, share icon secondary.
+            Row(Modifier.weight(1f).height(48.dp)
+                .background(C.Card, RoundedCornerShape(999.dp))
+                .border(1.dp, C.Border, RoundedCornerShape(999.dp))
+                .clickable {
+                    Sfx.tap()
+                    try { openWa(ctx, service?.wa ?: "", lines.joinToString("\n")) }
+                    catch (e: Exception) { Toast.makeText(ctx, "WhatsApp tidak tersedia", Toast.LENGTH_LONG).show() }
+                },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Share, null, tint = C.Secondary, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr(lang, "sendWa"), fontFamily = Hanken, fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp, color = C.Text, maxLines = 1)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -117,6 +131,7 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
             },
             confirmButton = {
                 TextButton(onClick = {
+                    Sfx.success()
                     if (service.remaining > 0)
                         service.payments.add(ServicePay(service.remaining, System.currentTimeMillis(), methods[method]))
                     service.status = "Diambil"; h.save(); showSettle = false
@@ -180,7 +195,7 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
                     val selected = s.theme == code
                     Row(Modifier.weight(1f)
                         .background(if (selected) C.Primary else C.SurfaceLow, RoundedCornerShape(12.dp))
-                        .clickable { s.theme = code; h.save() }
+                        .clickable { Sfx.tap(); s.theme = code; h.save() }
                         .padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically) {
@@ -196,13 +211,34 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
         Text(tr(lang, "language"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.Text)
         A3Card {
             listOf("id" to tr(lang, "indonesian"), "en" to tr(lang, "english")).forEachIndexed { i, (code, label) ->
-                Row(Modifier.fillMaxWidth().clickable { s.lang = code; h.save() }.padding(vertical = 10.dp),
+                Row(Modifier.fillMaxWidth().clickable { Sfx.tap(); s.lang = code; h.save() }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(label, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
                         color = C.Text, modifier = Modifier.weight(1f))
                     if (s.lang == code) Icon(Icons.Filled.CheckCircle, null, tint = C.Success, modifier = Modifier.size(22.dp))
                 }
                 if (i == 0) HorizontalDivider(color = C.Border)
+            }
+        }
+                A3Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(C.SecondaryContainer, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.VolumeUp, null,
+                        tint = if (C.dark) C.OnSecondaryContainer else C.Secondary,
+                        modifier = Modifier.size(21.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr(lang, "tapSounds"), fontFamily = Hanken, fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp, color = C.Text)
+                    Text(tr(lang, "tapSoundsSub"), fontFamily = Hanken, fontSize = 12.sp, color = C.Muted)
+                }
+                Switch(checked = s.sfx, onCheckedChange = { on ->
+                    s.sfx = on; Sfx.enabled = on; h.save()
+                    if (on) Sfx.tap()
+                }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White,
+                    checkedTrackColor = C.Primary, uncheckedTrackColor = C.SurfaceContainer))
             }
         }
         Text(tr(lang, "otherFeatures"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.Text)

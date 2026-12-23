@@ -76,7 +76,7 @@ fun DashboardScreen(h: Holder, nav: Nav, tick: Int) {
             Row {
                 Column(Modifier.weight(1f)) {
                     Text(tr(lang, "retailSales"), fontFamily = Hanken, fontSize = 12.sp, color = C.Muted)
-                    Text(rp(retail), fontFamily = Hanken, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = C.Text)
+                    Text(rp(retail), fontFamily = Hanken, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = C.Primary)
                 }
                 Box(Modifier.width(1.dp).height(36.dp).background(C.Border))
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -105,7 +105,7 @@ fun DashboardScreen(h: Holder, nav: Nav, tick: Int) {
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.background(Color.White.copy(alpha = .65f), RoundedCornerShape(999.dp))
-                        .clickable { nav.settingPage = "products"; nav.tab = 3 }
+                        .clickable { Sfx.tap(); nav.settingPage = "products"; nav.tab = 3 }
                         .padding(horizontal = 14.dp, vertical = 7.dp)) {
                         Text(tr(lang, "check"), fontFamily = Hanken, fontWeight = FontWeight.Bold,
                             fontSize = 13.sp, color = C.OnWarningContainer)
@@ -129,7 +129,7 @@ fun DashboardScreen(h: Holder, nav: Nav, tick: Int) {
             Badge(queue.size.toString(), C.SecondaryContainer, C.OnSecondaryContainer)
             Spacer(Modifier.weight(1f))
             Text(tr(lang, "seeAll"), fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                color = C.Primary, modifier = Modifier.clickable { nav.filter = 2; nav.tab = 2 }.padding(4.dp))
+                color = C.Primary, modifier = Modifier.clickable { Sfx.tap(); nav.filter = 2; nav.tab = 2 }.padding(4.dp))
         }
         if (queue.isEmpty()) Text(tr(lang, "noQueue"), fontFamily = Hanken, fontSize = 13.sp, color = C.Muted)
         queue.forEach { s ->
@@ -185,7 +185,7 @@ fun SaleForm(h: Holder, nav: Nav, tick: Int) {
         Text(tr(lang, "items"), fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
             color = C.Muted, modifier = Modifier.weight(1f))
         Text(tr(lang, "addItem"), fontFamily = Hanken, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-            color = C.Primary, modifier = Modifier.clickable { showPicker = true }.padding(4.dp))
+            color = C.Primary, modifier = Modifier.clickable { Sfx.tap(); showPicker = true }.padding(4.dp))
     }
     if (cart.isEmpty())
         Text(tr(lang, "errNoItems"), fontFamily = Hanken, fontSize = 13.sp, color = C.Muted)
@@ -199,7 +199,7 @@ fun SaleForm(h: Holder, nav: Nav, tick: Int) {
                     Text(rp(item.price) + if (prod != null) " · ${tr(lang, "stock")} ${prod.stock}" else " · ${tr(lang, "manualItem")}",
                         fontFamily = Hanken, fontSize = 12.sp, color = C.Muted)
                 }
-                IconButton(onClick = { cart.removeAt(idx) }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { Sfx.tap(); cart.removeAt(idx) }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Filled.Close, tr(lang, "delete"), tint = C.Muted, modifier = Modifier.size(18.dp))
                 }
             }
@@ -254,7 +254,7 @@ fun SaleForm(h: Holder, nav: Nav, tick: Int) {
     }
     if (error.isNotEmpty())
         Text(error, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = C.Error)
-    PillButton(tr(lang, "saveReceipt"), C.Primary, modifier = Modifier.fillMaxWidth()) {
+    PillButton(tr(lang, "saveReceipt"), C.Primary, modifier = Modifier.fillMaxWidth(), successSound = true) {
         when {
             cart.isEmpty() -> error = tr(lang, "errNoItems")
             methods[method] == "Tunai" && received < total -> error = tr(lang, "errCashLess")
@@ -290,7 +290,7 @@ fun SaleForm(h: Holder, nav: Nav, tick: Int) {
 @Composable
 fun QtyBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Box(Modifier.size(32.dp).background(C.SurfaceContainer, RoundedCornerShape(999.dp))
-        .clickable { onClick() }, contentAlignment = Alignment.Center) {
+        .clickable { Sfx.tap(); onClick() }, contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = C.Text, modifier = Modifier.size(18.dp))
     }
 }
@@ -314,7 +314,7 @@ fun ItemPicker(h: Holder, tick: Int, onDismiss: () -> Unit, onPick: (SaleItem) -
                     Row(Modifier.fillMaxWidth()
                         .background(C.Canvas, RoundedCornerShape(12.dp))
                         .border(1.dp, C.Border, RoundedCornerShape(12.dp))
-                        .clickable(enabled = enabled) { onPick(SaleItem(p.id, p.name, p.price, 1)) }
+                        .clickable(enabled = enabled) { Sfx.tap(); onPick(SaleItem(p.id, p.name, p.price, 1)) }
                         .padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.name, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
@@ -376,7 +376,7 @@ fun ServiceForm(h: Holder, nav: Nav, tick: Int) {
             fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = C.Secondary)
     if (error.isNotEmpty())
         Text(error, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = C.Error)
-    PillButton(tr(lang, "saveTicket"), C.Secondary, modifier = Modifier.fillMaxWidth()) {
+    PillButton(tr(lang, "saveTicket"), C.Secondary, modifier = Modifier.fillMaxWidth(), successSound = true) {
         error = when {
             name.isBlank() -> tr(lang, "errName")
             phone.isBlank() -> tr(lang, "errPhone")

@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
 fun A3App(h: Holder) {
     val nav = remember { Nav() }
     val d = h.data; val lang = d.settings.lang; val s = d.settings
+    Sfx.enabled = s.sfx
     val inDetail = nav.saleCode != null || nav.serviceCode != null
     AutoUpdateCheck(lang)
     BackHandler(enabled = inDetail || nav.settingPage != null) {
@@ -107,7 +109,7 @@ fun A3App(h: Holder) {
             // Theme toggle (design v2): light_mode in Terang, dark_mode in Dark & Gold.
             Box(Modifier.size(32.dp).background(C.SurfaceLow, RoundedCornerShape(999.dp))
                 .border(1.dp, C.Border, RoundedCornerShape(999.dp))
-                .clickable { s.theme = if (s.theme == "dark") "light" else "dark"; h.save() },
+                .clickable { Sfx.tap(); s.theme = if (s.theme == "dark") "light" else "dark"; h.save() },
                 contentAlignment = Alignment.Center) {
                 Icon(if (s.theme == "dark") Icons.Filled.DarkMode else Icons.Filled.LightMode,
                     tr(lang, "changeTheme"), tint = C.Primary, modifier = Modifier.size(18.dp))
@@ -115,7 +117,7 @@ fun A3App(h: Holder) {
             Spacer(Modifier.width(8.dp))
             Row(Modifier.background(C.SurfaceLow, RoundedCornerShape(999.dp))
                 .border(1.dp, C.Border, RoundedCornerShape(999.dp))
-                .clickable { s.lang = if (s.lang == "id") "en" else "id"; h.save() }
+                .clickable { Sfx.tap(); s.lang = if (s.lang == "id") "en" else "id"; h.save() }
                 .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Translate, null, tint = C.Primary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
@@ -133,28 +135,42 @@ fun A3App(h: Holder) {
                 else -> SettingsScreen(h, nav, h.tick)
             }
         }
-        // Bottom nav (design: 4 tab, white, top border)
-        HorizontalDivider(color = C.Border)
-        Row(Modifier.fillMaxWidth().background(C.Card).navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 8.dp)) {
-            val tabs = listOf(
-                Triple(Icons.Filled.Dashboard, tr(lang, "dashboard"), 0),
-                Triple(Icons.Filled.AddCircle, tr(lang, "record"), 1),
-                Triple(Icons.Filled.ReceiptLong, tr(lang, "records"), 2),
-                Triple(Icons.Filled.Settings, tr(lang, "settings"), 3)
-            )
-            tabs.forEach { (icon, label, idx) ->
-                val active = nav.tab == idx && !inDetail
-                Column(Modifier.weight(1f)
-                    .background(if (active) C.OnPrimaryContainer.copy(alpha = if (C.dark) .85f else .55f) else Color.Transparent,
-                        RoundedCornerShape(999.dp))
-                    .clickable {
-                        nav.tab = idx; nav.saleCode = null; nav.serviceCode = null
-                        if (idx != 3) nav.settingPage = null
-                    }.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(icon, label, tint = if (active) C.Primary else C.Muted, modifier = Modifier.size(23.dp))
-                    Text(label, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
-                        color = if (active) C.Primary else C.Muted)
+        // Bottom nav (design v2): floating pill, calc(100%-32px) max 358px,
+        // rounded-full, border, shadow; icon indicator pill on active tab.
+        // In layout flow over the canvas so no content hides behind it.
+        Box(Modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp),
+            contentAlignment = Alignment.Center) {
+            Row(Modifier.widthIn(max = 358.dp).fillMaxWidth()
+                .shadow(8.dp, RoundedCornerShape(999.dp))
+                .background(C.Card, RoundedCornerShape(999.dp))
+                .border(1.dp, C.Border, RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 6.dp)) {
+                val tabs = listOf(
+                    Triple(Icons.Filled.Dashboard, tr(lang, "dashboard"), 0),
+                    Triple(Icons.Filled.AddCircle, tr(lang, "record"), 1),
+                    Triple(Icons.Filled.ReceiptLong, tr(lang, "records"), 2),
+                    Triple(Icons.Filled.Settings, tr(lang, "settings"), 3)
+                )
+                tabs.forEach { (icon, label, idx) ->
+                    val active = nav.tab == idx && !inDetail
+                    Column(Modifier.weight(1f)
+                        .clickable {
+                            Sfx.tap()
+                            nav.tab = idx; nav.saleCode = null; nav.serviceCode = null
+                            if (idx != 3) nav.settingPage = null
+                        }.padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.width(48.dp).height(28.dp)
+                            .background(if (active) C.NavIndicator else Color.Transparent,
+                                RoundedCornerShape(999.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Icon(icon, label, tint = if (active) C.Primary else C.Muted,
+                                modifier = Modifier.size(22.dp))
+                        }
+                        Text(label, fontFamily = Hanken, fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp, color = if (active) C.Primary else C.Muted)
+                    }
                 }
             }
         }

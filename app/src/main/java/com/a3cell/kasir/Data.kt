@@ -33,6 +33,7 @@ data class Settings(
     var shift: String = "Shift Pagi",
     var lang: String = "id",
     var theme: String = "light", // "light" (Terang) | "dark" (Dark & Gold)
+    var sfx: Boolean = true, // Suara Ketuk (tap sounds)
     var printerName: String = "",
     var warranty: String = "Garansi tukar baru 7 hari dengan struk ini. Terima kasih!",
     var qrisActive: Boolean = false,
@@ -154,7 +155,7 @@ class Store(private val ctx: Context) {
         return JSONObject().apply {
             put("settings", JSONObject().apply {
                 put("storeName", s.storeName); put("address", s.address); put("storeWa", s.storeWa)
-                put("cashier", s.cashier); put("shift", s.shift); put("lang", s.lang); put("theme", s.theme)
+                put("cashier", s.cashier); put("shift", s.shift); put("lang", s.lang); put("theme", s.theme); put("sfx", s.sfx)
                 put("printerName", s.printerName); put("warranty", s.warranty)
                 put("qrisActive", s.qrisActive); put("qrisMerchant", s.qrisMerchant); put("qrisImage", s.qrisImage)
             })
@@ -189,7 +190,7 @@ class Store(private val ctx: Context) {
                 cashier = s.optString("cashier", d.settings.cashier),
                 shift = s.optString("shift", d.settings.shift),
                 lang = s.optString("lang", "id"),
-                theme = s.optString("theme", "light"),
+                theme = s.optString("theme", "light"), sfx = s.optBoolean("sfx", true),
                 printerName = s.optString("printerName", ""),
                 warranty = s.optString("warranty", d.settings.warranty),
                 qrisActive = s.optBoolean("qrisActive", false),
@@ -294,7 +295,8 @@ private val ID = mapOf(
     "changeTheme" to "Ganti Tema",
     "statTitle" to "Statistik 7 Hari", "statThisWeek" to "mgg ini",
     "statFirstWeek" to "Minggu pertama", "statToday" to "Hari ini",
-    "noCatalog" to "Katalog kosong. Tambah barang di Pengaturan, atau pakai item manual di bawah."
+    "noCatalog" to "Katalog kosong. Tambah barang di Pengaturan, atau pakai item manual di bawah.",
+    "tapSounds" to "Suara Ketuk", "tapSoundsSub" to "Bunyi klik lembut saat mengetuk tombol"
 )
 private val EN = mapOf(
     "adminCashier" to "Cashier Admin", "dashboard" to "Dashboard", "record" to "Record",
@@ -370,7 +372,8 @@ private val EN = mapOf(
     "changeTheme" to "Change Theme",
     "statTitle" to "7-Day Statistics", "statThisWeek" to "this wk",
     "statFirstWeek" to "First week", "statToday" to "Today",
-    "noCatalog" to "Catalog is empty. Add items in Settings, or use a manual item below."
+    "noCatalog" to "Catalog is empty. Add items in Settings, or use a manual item below.",
+    "tapSounds" to "Tap Sounds", "tapSoundsSub" to "Soft click sound when tapping buttons"
 )
 fun tr(lang: String, key: String): String = (if (lang == "en") EN else ID)[key] ?: ID[key] ?: key
 fun statusLabel(lang: String, status: String): String = when (status) {

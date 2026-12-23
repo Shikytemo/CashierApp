@@ -53,6 +53,7 @@ object C {
     var Warning = Color(0xFF8F4A00); var WarningContainer = Color(0xFFFFE2C4)
     var OnWarningContainer = Color(0xFF4A2400)
     var SurfaceLow = Color(0xFFF3F3F3); var SurfaceContainer = Color(0xFFEEEEEE)
+    var NavIndicator = Color(0xFFFFDADB) // surface-variant
     var Error = Color(0xFFBA1A1A)
     // Receipt paper always stays light, in both themes.
     val Paper = Color(0xFFFFFFFF); val PaperText = Color(0xFF1A1C1C); val PaperBorder = Color(0xFFE3BDBF)
@@ -71,6 +72,7 @@ fun applyTheme(dark: Boolean) {
         C.Warning = Color(0xFF8F4A00); C.WarningContainer = Color(0xFFFFE2C4)
         C.OnWarningContainer = Color(0xFF4A2400)
         C.SurfaceLow = Color(0xFFF3F3F3); C.SurfaceContainer = Color(0xFFEEEEEE)
+        C.NavIndicator = Color(0xFFFFDADB)
         C.Error = Color(0xFFBA1A1A)
     } else {
         // Dark & Gold tokens from design v2.
@@ -85,6 +87,7 @@ fun applyTheme(dark: Boolean) {
         C.Warning = Color(0xFF8F4A00); C.WarningContainer = Color(0xFFFFE2C4)
         C.OnWarningContainer = Color(0xFF4A2400)
         C.SurfaceLow = Color(0xFF1D1B18); C.SurfaceContainer = Color(0xFF211F1C)
+        C.NavIndicator = Color(0xFF4D4635)
         C.Error = Color(0xFFFFB4AB)
     }
 }
@@ -105,7 +108,7 @@ val Mono = FontFamily(Font(R.font.redhatmono_medium, FontWeight.Medium), Font(R.
 fun A3Card(modifier: Modifier = Modifier, bg: Color = C.Card, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val m = modifier.fillMaxWidth().background(bg, RoundedCornerShape(16.dp))
         .border(1.dp, C.Border, RoundedCornerShape(16.dp))
-        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+        .then(if (onClick != null) Modifier.clickable { Sfx.tap(); onClick() } else Modifier)
     Column(m.padding(16.dp), content = content)
 }
 
@@ -124,9 +127,11 @@ fun statusColors(status: String): Pair<Color, Color> = when (status) {
 
 @Composable
 fun PillButton(text: String, bg: Color, fg: Color? = null, icon: ImageVector? = null,
-               modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+               modifier: Modifier = Modifier, enabled: Boolean = true,
+               successSound: Boolean = false, onClick: () -> Unit) {
     val content = fg ?: onColorFor(bg)
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.height(48.dp),
+    Button(onClick = { if (successSound) Sfx.success() else Sfx.tap(); onClick() },
+        enabled = enabled, modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(999.dp),
         colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = content,
             disabledContainerColor = bg.copy(alpha = 0.4f), disabledContentColor = content),
@@ -161,7 +166,7 @@ fun Segmented(options: List<String>, selected: Int, activeColor: Color = C.Prima
         options.forEachIndexed { i, label ->
             val active = i == selected
             Box(Modifier.weight(1f).background(if (active) activeColor else Color.Transparent, RoundedCornerShape(999.dp))
-                .clickable { onSelect(i) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                .clickable { Sfx.tap(); onSelect(i) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(label, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                     color = if (active) onColorFor(activeColor) else C.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -176,7 +181,7 @@ fun SectionTitle(title: String, action: String? = null, onAction: (() -> Unit)? 
             modifier = Modifier.weight(1f))
         if (action != null && onAction != null)
             Text(action, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                color = C.Primary, modifier = Modifier.clickable { onAction() }.padding(4.dp))
+                color = C.Primary, modifier = Modifier.clickable { Sfx.tap(); onAction() }.padding(4.dp))
     }
 }
 
