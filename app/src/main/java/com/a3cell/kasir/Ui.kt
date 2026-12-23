@@ -37,19 +37,62 @@ import androidx.compose.ui.unit.sp
 import java.io.FileOutputStream
 import java.net.URLEncoder
 
+// Theme palette (design v2): light Crimson Signal / dark Dark & Gold.
+// Vars are swapped by applyTheme() before composition reads them; every
+// screen/dialog/nav reads C.* so the whole app follows the chosen theme.
 object C {
-    val Canvas = Color(0xFFF9F9F9); val Card = Color(0xFFFFFFFF)
-    val Border = Color(0xFFE3BDBF); val Text = Color(0xFF1A1C1C); val Muted = Color(0xFF5B4041)
-    val Primary = Color(0xFF95002A); val PrimaryContainer = Color(0xFFBE123C)
-    val OnPrimaryContainer = Color(0xFFFFD0D2)
-    val Secondary = Color(0xFF006398); val SecondaryContainer = Color(0xFFE0F2FE)
-    val OnSecondaryContainer = Color(0xFF00476E)
-    val Success = Color(0xFF006A61); val SuccessContainer = Color(0xFFD2F4EE)
-    val OnSuccessContainer = Color(0xFF003732)
-    val Warning = Color(0xFF8F4A00); val WarningContainer = Color(0xFFFFE2C4)
-    val OnWarningContainer = Color(0xFF4A2400)
-    val SurfaceLow = Color(0xFFF3F3F3); val SurfaceContainer = Color(0xFFEEEEEE)
-    val Error = Color(0xFFBA1A1A)
+    var dark = false
+    var Canvas = Color(0xFFF9F9F9); var Card = Color(0xFFFFFFFF)
+    var Border = Color(0xFFE3BDBF); var Text = Color(0xFF1A1C1C); var Muted = Color(0xFF5B4041)
+    var Primary = Color(0xFF95002A); var PrimaryContainer = Color(0xFFBE123C)
+    var OnPrimary = Color(0xFFFFFFFF); var OnPrimaryContainer = Color(0xFFFFD0D2)
+    var Secondary = Color(0xFF006398); var SecondaryContainer = Color(0xFFE0F2FE)
+    var OnSecondary = Color(0xFFFFFFFF); var OnSecondaryContainer = Color(0xFF00476E)
+    var Success = Color(0xFF006A61); var SuccessContainer = Color(0xFFD2F4EE)
+    var OnSuccess = Color(0xFFFFFFFF); var OnSuccessContainer = Color(0xFF003732)
+    var Warning = Color(0xFF8F4A00); var WarningContainer = Color(0xFFFFE2C4)
+    var OnWarningContainer = Color(0xFF4A2400)
+    var SurfaceLow = Color(0xFFF3F3F3); var SurfaceContainer = Color(0xFFEEEEEE)
+    var Error = Color(0xFFBA1A1A)
+    // Receipt paper always stays light, in both themes.
+    val Paper = Color(0xFFFFFFFF); val PaperText = Color(0xFF1A1C1C); val PaperBorder = Color(0xFFE3BDBF)
+}
+fun applyTheme(dark: Boolean) {
+    C.dark = dark
+    if (!dark) {
+        C.Canvas = Color(0xFFF9F9F9); C.Card = Color(0xFFFFFFFF)
+        C.Border = Color(0xFFE3BDBF); C.Text = Color(0xFF1A1C1C); C.Muted = Color(0xFF5B4041)
+        C.Primary = Color(0xFF95002A); C.PrimaryContainer = Color(0xFFBE123C)
+        C.OnPrimary = Color(0xFFFFFFFF); C.OnPrimaryContainer = Color(0xFFFFD0D2)
+        C.Secondary = Color(0xFF006398); C.SecondaryContainer = Color(0xFFE0F2FE)
+        C.OnSecondary = Color(0xFFFFFFFF); C.OnSecondaryContainer = Color(0xFF00476E)
+        C.Success = Color(0xFF006A61); C.SuccessContainer = Color(0xFFD2F4EE)
+        C.OnSuccess = Color(0xFFFFFFFF); C.OnSuccessContainer = Color(0xFF003732)
+        C.Warning = Color(0xFF8F4A00); C.WarningContainer = Color(0xFFFFE2C4)
+        C.OnWarningContainer = Color(0xFF4A2400)
+        C.SurfaceLow = Color(0xFFF3F3F3); C.SurfaceContainer = Color(0xFFEEEEEE)
+        C.Error = Color(0xFFBA1A1A)
+    } else {
+        // Dark & Gold tokens from design v2.
+        C.Canvas = Color(0xFF141310); C.Card = Color(0xFF0F0E0B)
+        C.Border = Color(0xFF4D4635); C.Text = Color(0xFFE6E2DC); C.Muted = Color(0xFFD0C5AF)
+        C.Primary = Color(0xFFF2CA50); C.PrimaryContainer = Color(0xFFD4AF37)
+        C.OnPrimary = Color(0xFF3C2F00); C.OnPrimaryContainer = Color(0xFF554300)
+        C.Secondary = Color(0xFF7BD0FF); C.SecondaryContainer = Color(0xFF00A6E0)
+        C.OnSecondary = Color(0xFF00354A); C.OnSecondaryContainer = Color(0xFF00374D)
+        C.Success = Color(0xFF006A61); C.SuccessContainer = Color(0xFFD2F4EE)
+        C.OnSuccess = Color(0xFFFFFFFF); C.OnSuccessContainer = Color(0xFF003732)
+        C.Warning = Color(0xFF8F4A00); C.WarningContainer = Color(0xFFFFE2C4)
+        C.OnWarningContainer = Color(0xFF4A2400)
+        C.SurfaceLow = Color(0xFF1D1B18); C.SurfaceContainer = Color(0xFF211F1C)
+        C.Error = Color(0xFFFFB4AB)
+    }
+}
+fun onColorFor(bg: Color): Color = when (bg) {
+    C.Primary, C.PrimaryContainer -> C.OnPrimary
+    C.Secondary, C.SecondaryContainer -> if (C.dark) C.OnSecondary else Color.White
+    C.Success -> C.OnSuccess
+    else -> Color.White
 }
 val Outfit = FontFamily(Font(R.font.outfit_semibold, FontWeight.SemiBold), Font(R.font.outfit_bold, FontWeight.Bold))
 val Hanken = FontFamily(
@@ -80,12 +123,13 @@ fun statusColors(status: String): Pair<Color, Color> = when (status) {
 }
 
 @Composable
-fun PillButton(text: String, bg: Color, fg: Color = Color.White, icon: ImageVector? = null,
+fun PillButton(text: String, bg: Color, fg: Color? = null, icon: ImageVector? = null,
                modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val content = fg ?: onColorFor(bg)
     Button(onClick = onClick, enabled = enabled, modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(999.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg,
-            disabledContainerColor = bg.copy(alpha = 0.4f), disabledContentColor = fg),
+        colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = content,
+            disabledContainerColor = bg.copy(alpha = 0.4f), disabledContentColor = content),
         contentPadding = PaddingValues(horizontal = 16.dp)) {
         if (icon != null) { Icon(icon, null, Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)) }
         Text(text, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
@@ -119,7 +163,7 @@ fun Segmented(options: List<String>, selected: Int, activeColor: Color = C.Prima
             Box(Modifier.weight(1f).background(if (active) activeColor else Color.Transparent, RoundedCornerShape(999.dp))
                 .clickable { onSelect(i) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(label, fontFamily = Hanken, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                    color = if (active) Color.White else C.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = if (active) onColorFor(activeColor) else C.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -156,6 +200,12 @@ fun TxRow(code: String, status: String, lang: String, title: String, meta: Strin
 }
 
 // ---------- receipt text / print / WA ----------
+fun cashierLine(s: Settings): String? = when {
+    s.cashier.isNotBlank() && s.shift.isNotBlank() -> "${s.cashier} (${s.shift})"
+    s.cashier.isNotBlank() -> s.cashier
+    s.shift.isNotBlank() -> s.shift
+    else -> null
+}
 fun receiptLines(data: AppData, sale: Sale?, service: Service?): List<String> {
     val s = data.settings; val lang = s.lang
     val w = 32
@@ -165,15 +215,15 @@ fun receiptLines(data: AppData, sale: Sale?, service: Service?): List<String> {
         return left + " ".repeat((w - left.length - r.length).coerceAtLeast(1)) + r
     }
     val lines = mutableListOf<String>()
-    lines += center(s.storeName.uppercase())
-    lines += center(s.address)
-    lines += center("WA " + s.storeWa)
+    lines += center(s.storeName.ifBlank { "A3 Cell" }.uppercase())
+    if (s.address.isNotBlank()) lines += center(s.address)
+    if (s.storeWa.isNotBlank()) lines += center("WA " + s.storeWa)
     lines += "-".repeat(w)
     if (sale != null) {
         lines += center("${tr(lang, "paid")} - ${methodLabel(lang, sale.method).uppercase()}")
         lines += row(tr(lang, "receiptNo"), sale.code)
         lines += row(tr(lang, "date"), fmtDateTime(sale.ts, lang))
-        lines += row(tr(lang, "cashier"), "${s.cashier} (${s.shift})")
+        cashierLine(s)?.let { lines += row(tr(lang, "cashier"), it) }
         if (sale.customer.isNotBlank()) lines += row(tr(lang, "customerName"), sale.customer.take(18))
         lines += "-".repeat(w)
         sale.items.forEach { i ->
@@ -191,7 +241,7 @@ fun receiptLines(data: AppData, sale: Sale?, service: Service?): List<String> {
         lines += center(statusLabel(lang, service.status).uppercase())
         lines += row(tr(lang, "ticketNo"), service.code)
         lines += row(tr(lang, "date"), fmtDateTime(service.ts, lang))
-        lines += row(tr(lang, "cashier"), "${s.cashier} (${s.shift})")
+        cashierLine(s)?.let { lines += row(tr(lang, "cashier"), it) }
         lines += "-".repeat(w)
         lines += row(tr(lang, "customerName"), service.customer.take(18))
         if (service.wa.isNotBlank()) lines += row("WA", service.wa.take(20))

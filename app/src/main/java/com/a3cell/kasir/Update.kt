@@ -201,7 +201,13 @@ fun updateResultText(lang: String, code: String): String = when {
     code == "none" -> tr(lang, "updateNeverChecked")
     code == "uptodate" -> tr(lang, "updateUpToDate")
     code == "norelease" -> tr(lang, "updateNoRelease")
-    code.startsWith("available:") -> tr(lang, "updateAvailable") + " " + code.removePrefix("available:")
+    // Stale-label fix: a remembered "available:build-N" must not survive the
+    // OTA install of build N itself; installed >= known latest = up to date.
+    code.startsWith("available:") -> {
+        val known = Regex("""build-(\d+)""").find(code)?.groupValues?.get(1)?.toIntOrNull()
+        if (known != null && known <= BuildConfig.VERSION_CODE) tr(lang, "updateUpToDate")
+        else tr(lang, "updateAvailable") + " " + code.removePrefix("available:")
+    }
     code.startsWith("error:ratelimit") -> tr(lang, "updateRateLimit")
     code.startsWith("error:") -> tr(lang, "updateCheckFailed")
     else -> code

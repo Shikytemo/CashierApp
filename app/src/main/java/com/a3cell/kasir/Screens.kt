@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import java.util.Calendar
 import java.util.UUID
 
 data class TxEntry(val ts: Long, val code: String, val status: String, val title: String,
@@ -111,7 +112,7 @@ fun DashboardScreen(h: Holder, nav: Nav, tick: Int) {
                     }
                 }
             }
-        } else {
+        } else if (d.products.isNotEmpty()) {
             A3Card(bg = C.SuccessContainer) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.CheckCircle, null, tint = C.OnSuccessContainer, modifier = Modifier.size(20.dp))
@@ -120,6 +121,7 @@ fun DashboardScreen(h: Holder, nav: Nav, tick: Int) {
                 }
             }
         }
+        StatistikCard(h, tick)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr(lang, "serviceQueue"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp, color = C.Text)
@@ -167,15 +169,8 @@ fun CatatScreen(h: Holder, nav: Nav, tick: Int) {
 fun SaleForm(h: Holder, nav: Nav, tick: Int) {
     val d = h.data; val lang = d.settings.lang
     var customer by remember { mutableStateOf("") }
-    val cart = remember {
-        mutableStateListOf<SaleItem>().apply {
-            if (!nav.prefilled) {
-                nav.prefilled = true
-                d.products.firstOrNull { it.id == "p1" && it.stock > 0 }?.let { add(SaleItem(it.id, it.name, it.price, 1)) }
-                d.products.firstOrNull { it.id == "p2" && it.stock > 0 }?.let { add(SaleItem(it.id, it.name, it.price, 1)) }
-            }
-        }
-    }
+    // Cart always starts empty (design v2: no pre-filled items).
+    val cart = remember { mutableStateListOf<SaleItem>() }
     var method by remember { mutableStateOf(0) }
     var receivedText by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -227,7 +222,7 @@ fun SaleForm(h: Holder, nav: Nav, tick: Int) {
     Segmented(listOf(tr(lang, "cash"), "QRIS", tr(lang, "transfer")), method) { method = it }
     if (methods[method] == "QRIS") {
         A3Card(bg = C.SecondaryContainer) {
-            Text("QRIS · " + d.settings.qrisMerchant, fontFamily = Hanken, fontWeight = FontWeight.Bold,
+            Text(if (d.settings.qrisMerchant.isNotBlank()) "QRIS · " + d.settings.qrisMerchant else "QRIS", fontFamily = Hanken, fontWeight = FontWeight.Bold,
                 fontSize = 14.sp, color = C.OnSecondaryContainer)
             Text(rp(total), fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = C.OnSecondaryContainer)
             val imgFile = File(d.settings.qrisImage)
@@ -312,6 +307,8 @@ fun ItemPicker(h: Holder, tick: Int, onDismiss: () -> Unit, onPick: (SaleItem) -
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(tr(lang, "searchProduct"), query, { query = it })
+                if (d.products.isEmpty())
+                    Text(tr(lang, "noCatalog"), fontFamily = Hanken, fontSize = 13.sp, color = C.Muted)
                 d.products.filter { it.name.contains(query, true) }.forEach { p ->
                     val enabled = p.stock > 0
                     Row(Modifier.fillMaxWidth()
@@ -441,5 +438,111 @@ fun CatatanScreen(h: Holder, nav: Nav, tick: Int) {
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+// Statistik 7 Hari (design v2): current week Mon-Sun, stacked bars
+// Penjualan (primary, bottom) + Servis (secondary, top), real omzet only:
+// sales totals + service payments received, same definition as Omzet Hari Ini.
+@Composable
+fun StatistikCard(h: Holder, tick: Int) {
+    val d = h.data; val lang = d.settings.lang
+    val dayMs = 24L * 60 * 60 * 1000
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }
+    val todayIdx = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Mon=0 .. Sun=6
+    val monday = cal.timeInMillis - todayIdx * dayMs
+    fun daySums(start: Long): Pair<Long, Long> {
+        val end = start + dayMs
+        val sale = d.sales.filter { it.ts in start until end }.sumOf { it.total }
+        val svc = d.services.flatMap { it.payments }
+            .filter { it.ts in start until end }.sumOf { it.amount }
+        return sale to svc
+    }
+    val days = (0..6).map { daySums(monday + it * dayMs) }
+    val weekTotal = days.sumOf { it.first + it.second }
+    val prevTotal = (0..6).sumOf {
+        val (a, b) = daySums(monday - (7 - it) * dayMs); a + b
+    }
+    val maxDay = days.maxOf { it.first + it.second }.coerceAtLeast(1)
+    val dayNames = if (lang == "en") listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                   else listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+    val (trendText, trendBg, trendFg) = when {
+        prevTotal == 0L && weekTotal > 0L ->
+            Triple(tr(lang, "statFirstWeek"), C.SuccessContainer, C.OnSuccessContainer)
+        prevTotal == 0L ->
+            Triple("0% ${tr(lang, "statThisWeek")}", C.SurfaceContainer, C.Muted)
+        else -> {
+            val pct = Math.round((weekTotal - prevTotal) * 100.0 / prevTotal)
+            val sign = if (pct > 0) "+" else ""
+            if (pct >= 0) Triple("$sign$pct% ${tr(lang, "statThisWeek")}",
+                C.SuccessContainer, C.OnSuccessContainer)
+            else Triple("$pct% ${tr(lang, "statThisWeek")}",
+                C.WarningContainer, C.OnWarningContainer)
+        }
+    }
+    A3Card {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(tr(lang, "statTitle"), fontFamily = Hanken, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp, color = C.Muted)
+                Text(rp(weekTotal), fontFamily = Outfit, fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp, color = C.Text)
+            }
+            Badge(trendText, trendBg, trendFg)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom) {
+            days.forEachIndexed { i, (sale, svc) ->
+                val total = sale + svc
+                val barH = (total.toFloat() / maxDay * 84f)
+                val saleH = if (total > 0) (barH * sale / total).coerceAtLeast(if (sale > 0) 3f else 0f) else 0f
+                val svcH = if (total > 0) (barH - saleH).coerceAtLeast(if (svc > 0) 3f else 0f) else 0f
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.height(88.dp), contentAlignment = Alignment.BottomCenter) {
+                        if (total == 0L) {
+                            Box(Modifier.width(20.dp).height(3.dp)
+                                .background(C.SurfaceContainer, RoundedCornerShape(2.dp)))
+                        } else {
+                            Column(Modifier.width(20.dp),
+                                verticalArrangement = Arrangement.Bottom) {
+                                if (svc > 0)
+                                    Box(Modifier.fillMaxWidth().height(svcH.dp)
+                                        .background(C.Secondary, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                                if (svc > 0 && sale > 0) Spacer(Modifier.height(2.dp))
+                                if (sale > 0)
+                                    Box(Modifier.fillMaxWidth().height(saleH.dp)
+                                        .background(C.Primary, RoundedCornerShape(
+                                            topStart = if (svc > 0) 0.dp else 3.dp,
+                                            topEnd = if (svc > 0) 0.dp else 3.dp,
+                                            bottomStart = 2.dp, bottomEnd = 2.dp)))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(dayNames[i], fontFamily = Hanken,
+                        fontWeight = if (i == todayIdx) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 11.sp, color = if (i == todayIdx) C.Primary else C.Muted)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = C.Border)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(C.Primary, RoundedCornerShape(999.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text(tr(lang, "sale"), fontFamily = Hanken, fontSize = 12.sp, color = C.Muted)
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.size(10.dp).background(C.Secondary, RoundedCornerShape(999.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text(tr(lang, "service"), fontFamily = Hanken, fontSize = 12.sp, color = C.Muted)
+            Spacer(Modifier.weight(1f))
+            Text("${tr(lang, "statToday")}: ${dayNames[todayIdx]}",
+                fontFamily = Hanken, fontSize = 12.sp, color = C.Muted)
+        }
     }
 }

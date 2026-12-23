@@ -2,11 +2,13 @@
 
 Aplikasi Android kasir + admin untuk konter HP A3 Cell: dashboard omzet,
 catat penjualan barang, tiket servis HP, catatan transaksi, struk 58mm,
-kirim WhatsApp, stok barang/sparepart, QRIS, bahasa Indonesia/English.
+kirim WhatsApp, stok barang/sparepart, QRIS, bahasa Indonesia/English,
+tema Terang / Dark & Gold, dan statistik omzet 7 hari.
 
 Native Kotlin + Jetpack Compose Material3, package `com.a3cell.kasir`.
 Data tersimpan lokal di HP (JSON internal storage), tanpa server.
-Data contoh dari design bisa dihapus di Pengaturan.
+Install baru mulai kosong. Data contoh dari design hanya dimuat lewat
+Pengaturan → Muat Data Contoh, dan bisa dihapus lagi di sana.
 
 *English: Android cashier + admin app for the A3 Cell phone shop — revenue
 dashboard, retail sales, repair tickets, transaction records, 58mm receipts,

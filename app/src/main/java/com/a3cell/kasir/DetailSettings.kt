@@ -60,10 +60,10 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
         val lines = receiptLines(d, sale, service)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 340.dp).fillMaxWidth()
-                .background(Color.White, RoundedCornerShape(12.dp))
-                .border(1.dp, C.Border, RoundedCornerShape(12.dp)).padding(16.dp)) {
+                .background(C.Paper, RoundedCornerShape(12.dp))
+                .border(1.dp, C.PaperBorder, RoundedCornerShape(12.dp)).padding(16.dp)) {
                 lines.forEach { line ->
-                    Text(line, fontFamily = Mono, fontSize = 12.sp, color = C.Text, maxLines = 1,
+                    Text(line, fontFamily = Mono, fontSize = 12.sp, color = C.PaperText, maxLines = 1,
                         overflow = TextOverflow.Clip)
                 }
             }
@@ -165,8 +165,34 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr(lang, "storeSettings"), fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = C.Text)
-        SettingsRow(Icons.Filled.Storefront, C.OnPrimaryContainer, C.Primary, s.storeName,
-            "${s.address} · ${tr(lang, "cashier")}: ${s.cashier}") { nav.settingPage = "store" }
+        SettingsRow(Icons.Filled.Storefront, C.OnPrimaryContainer, C.Primary,
+            s.storeName.ifBlank { "A3 Cell" },
+            listOf(s.address, if (s.cashier.isNotBlank())
+                "${tr(lang, "cashier")}: ${s.cashier}" else "")
+                .filter { it.isNotBlank() }.joinToString(" · ")
+                .ifBlank { tr(lang, "storeSettings") }) { nav.settingPage = "store" }
+        // Tema Tampilan (design v2): 2-column picker, selected = primary filled.
+        Text(tr(lang, "themeSection"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.Text)
+        A3Card {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("light" to (Icons.Filled.LightMode to tr(lang, "themeLight")),
+                       "dark" to (Icons.Filled.DarkMode to tr(lang, "themeDark"))).forEach { (code, pair) ->
+                    val selected = s.theme == code
+                    Row(Modifier.weight(1f)
+                        .background(if (selected) C.Primary else C.SurfaceLow, RoundedCornerShape(12.dp))
+                        .clickable { s.theme = code; h.save() }
+                        .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(pair.first, null,
+                            tint = if (selected) C.OnPrimary else C.Text, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(pair.second, fontFamily = Hanken, fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp, color = if (selected) C.OnPrimary else C.Text)
+                    }
+                }
+            }
+        }
         Text(tr(lang, "language"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.Text)
         A3Card {
             listOf("id" to tr(lang, "indonesian"), "en" to tr(lang, "english")).forEachIndexed { i, (code, label) ->
@@ -180,7 +206,7 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
             }
         }
         Text(tr(lang, "otherFeatures"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.Text)
-        SettingsRow(Icons.Filled.Bluetooth, C.SecondaryContainer, C.Secondary, tr(lang, "printer"),
+        SettingsRow(Icons.Filled.Bluetooth, C.SecondaryContainer, if (C.dark) C.OnSecondaryContainer else C.Secondary, tr(lang, "printer"),
             if (s.printerName.isNotBlank()) s.printerName else tr(lang, "printerVia")) { nav.settingPage = "printer" }
         SettingsRow(Icons.Filled.Receipt, C.OnPrimaryContainer, C.Primary, tr(lang, "receiptTemplate"),
             tr(lang, "templateSub")) { nav.settingPage = "template" }
@@ -192,6 +218,11 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
         if (hasSeed)
             SettingsRow(Icons.Filled.DeleteSweep, C.SurfaceContainer, C.Muted, tr(lang, "deleteSeed"),
                 tr(lang, "deleteSeedSub")) { confirmAction = "seed" }
+        else
+            SettingsRow(Icons.Filled.Download, C.SurfaceContainer, C.Muted, tr(lang, "loadSeed"),
+                tr(lang, "loadSeedSub")) {
+                Store(LocalContextHolder.ctx).loadSeedInto(d); h.save()
+            }
         SettingsRow(Icons.Filled.RestartAlt, C.SurfaceContainer, C.Error, tr(lang, "resetAll"),
             tr(lang, "resetAllSub")) { confirmAction = "reset" }
         Text("A3 Cell ${BuildConfig.VERSION_NAME} · ${tr(lang, "version")}", fontFamily = Hanken, fontSize = 11.sp, color = C.Muted,
@@ -208,11 +239,11 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
                 TextButton(onClick = {
                     if (confirmAction == "seed") {
                         d.sales.removeAll { it.seed }; d.services.removeAll { it.seed }
+                        d.products.removeAll { it.id in setOf("p1", "p2", "p3", "p4", "p5", "p6") }
                     } else {
-                        val keepSettings = d.settings
-                        val fresh = Store(LocalContextHolder.ctx).loadFresh()
-                        d.products = fresh.products; d.sales = fresh.sales; d.services = fresh.services
-                        d.nextInv = fresh.nextInv; d.nextSrv = fresh.nextSrv; d.settings = keepSettings
+                        // Reset returns to empty; settings (store/lang/theme) stay.
+                        d.products = mutableListOf(); d.sales = mutableListOf()
+                        d.services = mutableListOf(); d.nextInv = 1; d.nextSrv = 1
                     }
                     h.save(); confirmAction = null
                 }) { Text(tr(lang, "delete"), fontFamily = Hanken, fontWeight = FontWeight.Bold, color = C.Error) }
@@ -225,14 +256,8 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
     }
 }
 
-// small holder so reset can rebuild seed without threading Context everywhere
+// small holder so Pengaturan actions can reach a Store without threading Context
 object LocalContextHolder { lateinit var ctx: android.content.Context }
-fun Store.loadFresh(): AppData {
-    // delete file then load() re-seeds
-    return try {
-        val f = File(LocalContextHolder.ctx.filesDir, "a3cell.json"); f.delete(); load()
-    } catch (e: Exception) { load() }
-}
 
 @Composable
 fun SubPage(title: String, lang: String, nav: Nav, content: @Composable ColumnScope.() -> Unit) {
@@ -280,8 +305,11 @@ fun TemplatePage(h: Holder, nav: Nav, tick: Int) {
     var warranty by remember { mutableStateOf(s.warranty) }
     SubPage(tr(lang, "receiptTemplate"), lang, nav) {
         A3Card {
-            Text(s.storeName.uppercase(), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = C.Text)
-            Text("${s.address} · WA ${s.storeWa}", fontFamily = Mono, fontSize = 12.sp, color = C.Muted)
+            Text(s.storeName.ifBlank { "A3 Cell" }.uppercase(), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = C.Text)
+            val sub = listOf(s.address, if (s.storeWa.isNotBlank()) "WA ${s.storeWa}" else "")
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            if (sub.isNotBlank())
+                Text(sub, fontFamily = Mono, fontSize = 12.sp, color = C.Muted)
         }
         Field(tr(lang, "warrantyNote"), warranty, { warranty = it }, singleLine = false)
         SaveButton(lang, 0) { s.warranty = warranty.trim(); h.save() }
@@ -304,7 +332,7 @@ fun PrinterPage(h: Holder, nav: Nav, tick: Int) {
         SaveButton(lang, 0) { s.printerName = printerName.trim(); h.save() }
         PillButton(tr(lang, "testPrint"), C.Secondary, icon = Icons.Filled.Print,
             modifier = Modifier.fillMaxWidth()) {
-            val lines = listOf(s.storeName.uppercase(), tr(lang, "testReceipt"), "-".repeat(32),
+            val lines = listOf(s.storeName.ifBlank { "A3 Cell" }.uppercase(), tr(lang, "testReceipt"), "-".repeat(32),
                 "58mm · A3 Cell", fmtDateTime(System.currentTimeMillis(), lang))
             try { printReceipt(ctx, tr(lang, "testReceipt"), lines) }
             catch (e: Exception) { Toast.makeText(ctx, e.message ?: "Print error", Toast.LENGTH_LONG).show() }

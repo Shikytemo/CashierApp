@@ -25,16 +25,18 @@ data class Service(
     val remaining: Long get() = (estimate - paid).coerceAtLeast(0)
 }
 data class Settings(
-    var storeName: String = "A3 Cell Bandung",
-    var address: String = "Jl. Merdeka No. 48",
-    var storeWa: String = "0812-3456-7890",
-    var cashier: String = "Rina",
+    // Neutral fresh-install defaults (design v2): no dummy address/WA/cashier.
+    var storeName: String = "A3 Cell",
+    var address: String = "",
+    var storeWa: String = "",
+    var cashier: String = "",
     var shift: String = "Shift Pagi",
     var lang: String = "id",
+    var theme: String = "light", // "light" (Terang) | "dark" (Dark & Gold)
     var printerName: String = "",
     var warranty: String = "Garansi tukar baru 7 hari dengan struk ini. Terima kasih!",
-    var qrisActive: Boolean = true,
-    var qrisMerchant: String = "A3 CELL BANDUNG",
+    var qrisActive: Boolean = false,
+    var qrisMerchant: String = "",
     var qrisImage: String = ""
 )
 data class AppData(
@@ -42,8 +44,8 @@ data class AppData(
     var products: MutableList<Product> = mutableListOf(),
     var sales: MutableList<Sale> = mutableListOf(),
     var services: MutableList<Service> = mutableListOf(),
-    var nextInv: Int = 20,
-    var nextSrv: Int = 6
+    var nextInv: Int = 1,
+    var nextSrv: Int = 1
 )
 
 fun rp(v: Long): String {
@@ -83,16 +85,20 @@ fun normalizeWa(raw: String): String {
 class Store(private val ctx: Context) {
     private val file get() = File(ctx.filesDir, "a3cell.json")
     fun load(): AppData {
+        // Fresh install starts EMPTY (Kaii 2026-12-23). Sample data is only
+        // loaded explicitly via Pengaturan > Muat Data Contoh. Existing data
+        // files load unchanged (no wipe, no re-seed on OTA update).
         return try {
-            if (file.exists()) fromJson(JSONObject(file.readText())) else seed().also { save(it) }
+            if (file.exists()) fromJson(JSONObject(file.readText()))
+            else AppData().also { save(it) }
         } catch (e: Exception) {
-            seed().also { save(it) }
+            AppData()
         }
     }
     fun save(d: AppData) {
         try { file.writeText(toJson(d).toString()) } catch (e: Exception) { /* keep in-memory */ }
     }
-    private fun seed(): AppData {
+    fun seedData(): AppData {
         val now = System.currentTimeMillis()
         fun todayAt(h: Int, m: Int): Long {
             val c = Calendar.getInstance().apply {
@@ -124,12 +130,31 @@ class Store(private val ctx: Context) {
             mutableListOf(), seed = true))
         return d
     }
+    // Merge sample catalog+transactions into existing data (Muat Data Contoh).
+    // Seed product ids already present are not duplicated; seed codes that
+    // collide with real transactions are renumbered from the live counters.
+    fun loadSeedInto(d: AppData) {
+        val seed = seedData()
+        seed.products.forEach { sp ->
+            if (d.products.none { it.id == sp.id }) d.products.add(sp)
+        }
+        seed.sales.forEach { ss ->
+            if (d.sales.any { it.code == ss.code }) ss.code = codePrefix("INV", d.nextInv++)
+            d.sales.add(ss)
+        }
+        seed.services.forEach { ss ->
+            if (d.services.any { it.code == ss.code }) ss.code = codePrefix("SRV", d.nextSrv++)
+            d.services.add(ss)
+        }
+        if (d.nextInv < 20) d.nextInv = 20
+        if (d.nextSrv < 6) d.nextSrv = 6
+    }
     private fun toJson(d: AppData): JSONObject {
         val s = d.settings
         return JSONObject().apply {
             put("settings", JSONObject().apply {
                 put("storeName", s.storeName); put("address", s.address); put("storeWa", s.storeWa)
-                put("cashier", s.cashier); put("shift", s.shift); put("lang", s.lang)
+                put("cashier", s.cashier); put("shift", s.shift); put("lang", s.lang); put("theme", s.theme)
                 put("printerName", s.printerName); put("warranty", s.warranty)
                 put("qrisActive", s.qrisActive); put("qrisMerchant", s.qrisMerchant); put("qrisImage", s.qrisImage)
             })
@@ -158,15 +183,21 @@ class Store(private val ctx: Context) {
         val d = AppData()
         o.optJSONObject("settings")?.let { s ->
             d.settings = Settings(
-                s.optString("storeName", d.settings.storeName), s.optString("address", d.settings.address),
-                s.optString("storeWa", d.settings.storeWa), s.optString("cashier", d.settings.cashier),
-                s.optString("shift", d.settings.shift), s.optString("lang", "id"),
-                s.optString("printerName", ""), s.optString("warranty", d.settings.warranty),
-                s.optBoolean("qrisActive", true), s.optString("qrisMerchant", d.settings.qrisMerchant),
-                s.optString("qrisImage", "")
+                storeName = s.optString("storeName", d.settings.storeName),
+                address = s.optString("address", d.settings.address),
+                storeWa = s.optString("storeWa", d.settings.storeWa),
+                cashier = s.optString("cashier", d.settings.cashier),
+                shift = s.optString("shift", d.settings.shift),
+                lang = s.optString("lang", "id"),
+                theme = s.optString("theme", "light"),
+                printerName = s.optString("printerName", ""),
+                warranty = s.optString("warranty", d.settings.warranty),
+                qrisActive = s.optBoolean("qrisActive", false),
+                qrisMerchant = s.optString("qrisMerchant", d.settings.qrisMerchant),
+                qrisImage = s.optString("qrisImage", "")
             )
         }
-        d.nextInv = o.optInt("nextInv", 20); d.nextSrv = o.optInt("nextSrv", 6)
+        d.nextInv = o.optInt("nextInv", 1); d.nextSrv = o.optInt("nextSrv", 1)
         o.optJSONArray("products")?.let { arr -> for (i in 0 until arr.length()) { val p = arr.getJSONObject(i)
             d.products.add(Product(p.optString("id", UUID.randomUUID().toString()), p.optString("name"),
                 p.optString("category", "Barang"), p.optLong("price"), p.optInt("stock"))) } }
@@ -236,8 +267,9 @@ private val ID = mapOf(
     "deleteConfirm" to "Hapus barang ini?", "searchProduct" to "Cari barang...",
     "manualItem" to "Item Manual", "manualHint" to "Barang di luar katalog",
     "outOfStock" to "Stok habis", "pickItem" to "Pilih Barang",
-    "deleteSeed" to "Hapus Data Contoh", "deleteSeedSub" to "Menghapus transaksi contoh dari design. Katalog & pengaturan tetap.",
-    "resetAll" to "Reset Semua Data", "resetAllSub" to "Menghapus semua transaksi & mengembalikan katalog contoh.",
+    "deleteSeed" to "Hapus Data Contoh", "deleteSeedSub" to "Menghapus transaksi & katalog contoh. Pengaturan tetap.",
+    "loadSeed" to "Muat Data Contoh", "loadSeedSub" to "Mengisi katalog & transaksi contoh dari design (berlabel contoh, bisa dihapus).",
+    "resetAll" to "Reset Semua Data", "resetAllSub" to "Menghapus semua transaksi & katalog, kembali kosong. Pengaturan tetap.",
     "areYouSure" to "Yakin? Tindakan ini tidak bisa dibatalkan.",
     "errNoItems" to "Tambah minimal 1 item dulu", "errCashLess" to "Uang diterima kurang dari total",
     "errName" to "Nama pelanggan wajib diisi", "errPhone" to "Tipe HP wajib diisi",
@@ -257,7 +289,12 @@ private val ID = mapOf(
     "later" to "Nanti", "downloading" to "Mengunduh",
     "updateDownloadFailed" to "Unduhan gagal, coba lagi",
     "updateInstallFailed" to "Tidak bisa membuka pemasang update",
-    "updateNeedPermission" to "Izinkan A3 Cell memasang aplikasi di pengaturan yang baru dibuka, lalu tekan Pasang Update lagi."
+    "updateNeedPermission" to "Izinkan A3 Cell memasang aplikasi di pengaturan yang baru dibuka, lalu tekan Pasang Update lagi.",
+    "themeSection" to "Tema Tampilan", "themeLight" to "Terang", "themeDark" to "Dark & Gold",
+    "changeTheme" to "Ganti Tema",
+    "statTitle" to "Statistik 7 Hari", "statThisWeek" to "mgg ini",
+    "statFirstWeek" to "Minggu pertama", "statToday" to "Hari ini",
+    "noCatalog" to "Katalog kosong. Tambah barang di Pengaturan, atau pakai item manual di bawah."
 )
 private val EN = mapOf(
     "adminCashier" to "Cashier Admin", "dashboard" to "Dashboard", "record" to "Record",
@@ -306,8 +343,9 @@ private val EN = mapOf(
     "deleteConfirm" to "Delete this item?", "searchProduct" to "Search items...",
     "manualItem" to "Manual Item", "manualHint" to "Item outside the catalog",
     "outOfStock" to "Out of stock", "pickItem" to "Pick Item",
-    "deleteSeed" to "Delete Sample Data", "deleteSeedSub" to "Removes the design's sample transactions. Catalog & settings stay.",
-    "resetAll" to "Reset All Data", "resetAllSub" to "Deletes all transactions & restores the sample catalog.",
+    "deleteSeed" to "Delete Sample Data", "deleteSeedSub" to "Removes sample transactions & catalog. Settings stay.",
+    "loadSeed" to "Load Sample Data", "loadSeedSub" to "Fills the design's sample catalog & transactions (labelled sample, removable).",
+    "resetAll" to "Reset All Data", "resetAllSub" to "Deletes all transactions & catalog, back to empty. Settings stay.",
     "areYouSure" to "Are you sure? This cannot be undone.",
     "errNoItems" to "Add at least 1 item first", "errCashLess" to "Cash received is less than the total",
     "errName" to "Customer name is required", "errPhone" to "Phone model is required",
@@ -327,7 +365,12 @@ private val EN = mapOf(
     "later" to "Later", "downloading" to "Downloading",
     "updateDownloadFailed" to "Download failed, please retry",
     "updateInstallFailed" to "Could not open the update installer",
-    "updateNeedPermission" to "Allow A3 Cell to install apps in the settings screen that just opened, then tap Install Update again."
+    "updateNeedPermission" to "Allow A3 Cell to install apps in the settings screen that just opened, then tap Install Update again.",
+    "themeSection" to "Display Theme", "themeLight" to "Light", "themeDark" to "Dark & Gold",
+    "changeTheme" to "Change Theme",
+    "statTitle" to "7-Day Statistics", "statThisWeek" to "this wk",
+    "statFirstWeek" to "First week", "statToday" to "Today",
+    "noCatalog" to "Catalog is empty. Add items in Settings, or use a manual item below."
 )
 fun tr(lang: String, key: String): String = (if (lang == "en") EN else ID)[key] ?: ID[key] ?: key
 fun statusLabel(lang: String, status: String): String = when (status) {

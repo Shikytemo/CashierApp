@@ -16,7 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -32,7 +35,6 @@ class Nav {
     var saleCode by mutableStateOf<String?>(null)
     var serviceCode by mutableStateOf<String?>(null)
     var settingPage by mutableStateOf<String?>(null)
-    var prefilled = false
 }
 
 class MainActivity : ComponentActivity() {
@@ -41,9 +43,33 @@ class MainActivity : ComponentActivity() {
         LocalContextHolder.ctx = applicationContext
         val holder = Holder(Store(applicationContext))
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
-                primary = C.Primary, secondary = C.Secondary, background = C.Canvas,
-                surface = C.Card, onBackground = C.Text, onSurface = C.Text)) {
+            // Read tick so theme/lang changes recompose the whole tree.
+            @Suppress("UNUSED_EXPRESSION") holder.tick
+            val dark = holder.data.settings.theme == "dark"
+            applyTheme(dark)
+            val view = LocalView.current
+            SideEffect {
+                window.statusBarColor = C.Card.toArgb()
+                window.navigationBarColor = C.Card.toArgb()
+                val ctrl = WindowCompat.getInsetsController(window, view)
+                ctrl.isAppearanceLightStatusBars = !dark
+                ctrl.isAppearanceLightNavigationBars = !dark
+            }
+            val scheme = if (dark) darkColorScheme(
+                primary = C.Primary, onPrimary = C.OnPrimary,
+                secondary = C.Secondary, onSecondary = C.OnSecondary,
+                background = C.Canvas, surface = C.Card,
+                onBackground = C.Text, onSurface = C.Text,
+                surfaceVariant = C.SurfaceContainer, onSurfaceVariant = C.Muted,
+                outline = C.Border, error = C.Error)
+            else lightColorScheme(
+                primary = C.Primary, onPrimary = C.OnPrimary,
+                secondary = C.Secondary, onSecondary = C.OnSecondary,
+                background = C.Canvas, surface = C.Card,
+                onBackground = C.Text, onSurface = C.Text,
+                surfaceVariant = C.SurfaceContainer, onSurfaceVariant = C.Muted,
+                outline = C.Border, error = C.Error)
+            MaterialTheme(colorScheme = scheme) {
                 A3App(holder)
             }
         }
@@ -68,13 +94,25 @@ fun A3App(h: Holder) {
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).background(C.Primary, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center) {
-                Text("A3", fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                Text("A3", fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = C.OnPrimary)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("A3 Cell", fontFamily = Outfit, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = C.Text)
-                Text("${tr(lang, "adminCashier")} · ${s.shift}", fontFamily = Hanken, fontSize = 11.sp, color = C.Muted)
+                Text(s.storeName.ifBlank { "A3 Cell" }, fontFamily = Outfit, fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp, color = C.Text, maxLines = 1)
+                Text(if (s.shift.isNotBlank()) "${tr(lang, "adminCashier")} · ${s.shift}"
+                     else tr(lang, "adminCashier"),
+                    fontFamily = Hanken, fontSize = 11.sp, color = C.Muted, maxLines = 1)
             }
+            // Theme toggle (design v2): light_mode in Terang, dark_mode in Dark & Gold.
+            Box(Modifier.size(32.dp).background(C.SurfaceLow, RoundedCornerShape(999.dp))
+                .border(1.dp, C.Border, RoundedCornerShape(999.dp))
+                .clickable { s.theme = if (s.theme == "dark") "light" else "dark"; h.save() },
+                contentAlignment = Alignment.Center) {
+                Icon(if (s.theme == "dark") Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                    tr(lang, "changeTheme"), tint = C.Primary, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(8.dp))
             Row(Modifier.background(C.SurfaceLow, RoundedCornerShape(999.dp))
                 .border(1.dp, C.Border, RoundedCornerShape(999.dp))
                 .clickable { s.lang = if (s.lang == "id") "en" else "id"; h.save() }
@@ -108,7 +146,7 @@ fun A3App(h: Holder) {
             tabs.forEach { (icon, label, idx) ->
                 val active = nav.tab == idx && !inDetail
                 Column(Modifier.weight(1f)
-                    .background(if (active) C.OnPrimaryContainer.copy(alpha = .55f) else Color.Transparent,
+                    .background(if (active) C.OnPrimaryContainer.copy(alpha = if (C.dark) .85f else .55f) else Color.Transparent,
                         RoundedCornerShape(999.dp))
                     .clickable {
                         nav.tab = idx; nav.saleCode = null; nav.serviceCode = null
