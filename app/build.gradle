@@ -31,12 +31,8 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'com.a3cell.kasir'
-        // Optional suffix (VM two-instance P2P test only; CI never sets it).
+        // Optional suffix (VM test instances only; CI never sets it).
         if (System.getenv('APP_ID_SUFFIX')) applicationIdSuffix System.getenv('APP_ID_SUFFIX')
-        // libwebrtc native: arm64 (phones) + x86_64 (emulator). armeabi-v7a/x86
-        // dropped to keep the universal OTA APK smaller; per-ABI splits need a
-        // workflow change (see P2P report).
-        ndk { abiFilters 'arm64-v8a', 'x86_64' }
         minSdk 24
         targetSdk 34
         versionCode appVersionCode
@@ -65,7 +61,6 @@ android {
             if (useOtaSigning) signingConfig signingConfigs.ota
         }
         release {
-            // R8 minify crashes libwebrtc native (VM-proven 2026-12-23); keep off.
             minifyEnabled false
             // Release must stay installable for OTA: ota key if configured,
             // otherwise the debug key (documented, see README signing routes).
@@ -85,10 +80,4 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation 'androidx.core:core-ktx:1.13.1'
-    // P2P phase 1+2: WebRTC data channel (prefixed fork, pinned; the
-    // -stripped variant crashed native in VM testing, do not switch back),
-    // OkHttp WebSocket for Nostr signaling, ZXing for QR pairing.
-    implementation 'io.github.webrtc-sdk:android-prefixed:150.7871.10'
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
 }

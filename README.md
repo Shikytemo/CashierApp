@@ -7,6 +7,8 @@ tema Terang / Dark & Gold, dan statistik omzet 7 hari.
 
 Native Kotlin + Jetpack Compose Material3, package `com.a3cell.kasir`.
 Data tersimpan lokal di HP (JSON internal storage), tanpa server.
+Aplikasi offline-only (fitur sinkron P2P dihapus 2026-12-24); internet
+hanya dipakai untuk cek/unduh update OTA.
 Install baru mulai kosong. Data contoh dari design hanya dimuat lewat
 Pengaturan → Muat Data Contoh, dan bisa dihapus lagi di sana.
 

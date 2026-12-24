@@ -40,24 +40,10 @@ class Nav {
 }
 
 class MainActivity : ComponentActivity() {
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent); setIntent(intent); handleIntent(intent)
-    }
-    private fun handleIntent(intent: android.content.Intent?) {
-        intent ?: return
-        intent.getStringExtra("openService")?.let { PendingJoin.openService = it }
-        val data = intent.data
-        if (data != null && data.scheme == "a3cell" && data.host == "join") {
-            data.getQueryParameter("d")?.let { PendingJoin.invite = it }
-        }
-    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LocalContextHolder.ctx = applicationContext
         val holder = Holder(Store(applicationContext))
-        P2p.init(applicationContext)
-        P2p.onDataChanged = { runOnUiThread { holder.reload() } }
-        handleIntent(intent)
         setContent {
             // Read tick so theme/lang changes recompose the whole tree.
             @Suppress("UNUSED_EXPRESSION") holder.tick
@@ -95,15 +81,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun A3App(h: Holder) {
     val nav = remember { Nav() }
-    @Suppress("UNUSED_EXPRESSION") P2p.uiTick
-    LaunchedEffect(Unit) {
-        if (PendingJoin.openService.isNotEmpty()) {
-            nav.serviceCode = PendingJoin.openService; PendingJoin.openService = ""
-        }
-        if (PendingJoin.invite.isNotEmpty() && !P2p.state.inGroup) {
-            nav.tab = 3; nav.settingPage = "devices"
-        }
-    }
     val d = h.data; val lang = d.settings.lang; val s = d.settings
     Sfx.enabled = s.sfx
     val inDetail = nav.saleCode != null || nav.serviceCode != null
@@ -129,19 +106,6 @@ fun A3App(h: Holder) {
                 Text(if (s.shift.isNotBlank()) "${tr(lang, "adminCashier")} · ${s.shift}"
                      else tr(lang, "adminCashier"),
                     fontFamily = Hanken, fontSize = 11.sp, color = C.Muted, maxLines = 1)
-            }
-            if (P2p.state.inGroup) {
-                @Suppress("UNUSED_EXPRESSION") P2p.uiTick
-                Box(Modifier.size(32.dp).background(C.SurfaceLow, RoundedCornerShape(999.dp))
-                    .border(1.dp, C.Border, RoundedCornerShape(999.dp))
-                    .clickable { Sfx.tap(); nav.tab = 3; nav.settingPage = "devices" },
-                    contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(10.dp).background(
-                        if (P2p.anyPeerConnected()) C.Success
-                        else if (P2p.relaysConnected > 0) C.Warning else C.Muted,
-                        RoundedCornerShape(999.dp)))
-                }
-                Spacer(Modifier.width(8.dp))
             }
             // Theme toggle (design v2): light_mode in Terang, dark_mode in Dark & Gold.
             Box(Modifier.size(32.dp).background(C.SurfaceLow, RoundedCornerShape(999.dp))

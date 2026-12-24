@@ -82,9 +82,9 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
             }
             when (service.status) {
                 "Menunggu" -> PillButton(tr(lang, "startWork"), C.Secondary, icon = Icons.Filled.Build,
-                    modifier = Modifier.fillMaxWidth(), successSound = true) { service.status = "Dikerjakan"; h.save(); P2p.onLocalServiceStatus(service) }
+                    modifier = Modifier.fillMaxWidth(), successSound = true) { service.status = "Dikerjakan"; h.save() }
                 "Dikerjakan" -> PillButton(tr(lang, "markDone"), C.Success, icon = Icons.Filled.CheckCircle,
-                    modifier = Modifier.fillMaxWidth(), successSound = true) { service.status = "Selesai"; h.save(); P2p.onLocalServiceStatus(service) }
+                    modifier = Modifier.fillMaxWidth(), successSound = true) { service.status = "Selesai"; h.save() }
                 "Selesai" -> PillButton(tr(lang, "handover"), C.Primary, icon = Icons.Filled.PointOfSale,
                     modifier = Modifier.fillMaxWidth(), successSound = true) { showSettle = true }
             }
@@ -135,10 +135,9 @@ fun DetailScreen(h: Holder, nav: Nav, tick: Int) {
                     if (service.remaining > 0) {
                         val pay = ServicePay(service.remaining, System.currentTimeMillis(), methods[method])
                         service.payments.add(pay)
-                        P2p.onLocalServicePayment(service, pay)
                     }
                     service.status = "Diambil"; h.save()
-                    P2p.onLocalServiceStatus(service); showSettle = false
+                    showSettle = false
                 }) { Text(tr(lang, "confirm"), fontFamily = Hanken, fontWeight = FontWeight.Bold, color = C.Primary) }
             },
             dismissButton = {
@@ -177,7 +176,6 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
         "products" -> { ProductsPage(h, nav, tick); return }
         "printer" -> { PrinterPage(h, nav, tick); return }
         "qris" -> { QrisPage(h, nav, tick); return }
-        "devices" -> { DevicesPage(h, nav, tick); return }
     }
     var confirmAction by remember { mutableStateOf<String?>(null) }
     val lowCount = d.products.count { it.stock <= 2 }
@@ -247,10 +245,6 @@ fun SettingsScreen(h: Holder, nav: Nav, tick: Int) {
             }
         }
         Text(tr(lang, "otherFeatures"), fontFamily = Outfit, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.Text)
-        SettingsRow(Icons.Filled.Devices, C.SecondaryContainer, if (C.dark) C.OnSecondaryContainer else C.Secondary,
-            tr(lang, "devices"),
-            if (P2p.state.inGroup) "${P2p.state.members.size} ${tr(lang, "members")} · ${P2p.state.myName}"
-            else tr(lang, "devicesSub")) { nav.settingPage = "devices" }
         SettingsRow(Icons.Filled.Bluetooth, C.SecondaryContainer, if (C.dark) C.OnSecondaryContainer else C.Secondary, tr(lang, "printer"),
             if (s.printerName.isNotBlank()) s.printerName else tr(lang, "printerVia")) { nav.settingPage = "printer" }
         SettingsRow(Icons.Filled.Receipt, C.OnPrimaryContainer, C.Primary, tr(lang, "receiptTemplate"),
