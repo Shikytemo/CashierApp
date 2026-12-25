@@ -75,3 +75,38 @@ GitHub Releases. A private keystore can be supplied via env/secrets.*
 Belum ada lisensi yang dipilih pemilik; semua hak dilindungi sampai ada
 keputusan lisensi. Font Outfit, Hanken Grotesk, dan Red Hat Mono dari
 Google Fonts (SIL Open Font License), diunduh saat build, tidak di-commit.
+
+## Fitur pelanggan, garansi, foto, pengeluaran, tutup kas, void/refund
+
+- **Data Pelanggan** (`Pelanggan.kt`): nama/WA/alamat/catatan, auto-tertaut dari
+  penjualan/servis saat nama+WA diisi, picker cari di form Catat, detail berisi
+  total penjualan/servis/piutang + riwayat, edit/hapus (hapus melepas tautan,
+  riwayat tetap), tombol Chat WA (08→62).
+- **Garansi** (`Garansi.kt`): hari garansi per item penjualan (per produk,
+  default toko) & per tiket servis (default 30 hari, bisa diubah di Template
+  Struk & Garansi), tanggal akhir di detail/struk, Cek Garansi cari
+  INV/SRV/nama/WA (aktif/berakhir + sisa hari), klaim membuat tiket servis
+  tertaut Rp0, kartu dashboard garansi mau habis (≤7 hari).
+- **Foto Kondisi HP** (`FotoServis.kt`): foto masuk/selesai dari kamera
+  (TakePicture, tanpa izin kamera luas) atau galeri, dikompres maks 1280px
+  JPEG 80 ke penyimpanan internal, thumbnail + lihat penuh + hapus.
+- **Pengeluaran Toko** (`Pengeluaran.kt`): kategori Sewa/Listrik/Gaji/Kulakan
+  Kecil/Lainnya/custom, nominal/tanggal/catatan/metode, CRUD; laporan laba
+  bersih = laba kotor − pengeluaran periode; ekspor CSV/PDF memuat
+  pengeluaran.
+- **Tutup Kas Harian** (`TutupKas.kt`): tunai seharusnya = pembayaran tunai −
+  pengeluaran tunai − refund tunai − pengembalian void tunai; QRIS/Transfer
+  ditampilkan terpisah; input uang fisik, selisih otomatis, riwayat,
+  anti-dobel per hari (buka lagi/edit wajib alasan), pengingat kas kemarin
+  belum ditutup bila ada aktivitas.
+- **Void/Refund** (`VoidRefund.kt`): void penjualan/servis wajib alasan +
+  konfirmasi, stok item/sparepart kembali, piutang & omzet/laporan mengecualikan
+  void (seksi void di laporan), badge VOID, audit voidedAt/alasan/metode;
+  refund sebagian penjualan mengurangi omzet pada tanggal refund dan laba
+  secara pro-rata, stok tidak kembali.
+
+Backup naik ke **format v3** (termasuk foto base64 dengan batas ukuran);
+backup v1/v2 lama tetap bisa dipulihkan. Kode dipisah per fitur/layar
+(`Dashboard.kt`, `CatatJual.kt`, `CatatServis.kt`, `Catatan.kt`,
+`DetailStruk.kt`, `Pengaturan.kt`, `Laporan.kt`, `Piutang.kt`, dst) — tidak
+ada file blob gabungan.
